@@ -15,6 +15,7 @@ from typing import Any, ClassVar
 
 from jupyter_client.ioloop.manager import AsyncIOLoopKernelManager
 from jupyter_client.kernelspec import KernelSpec
+from jupyter_server.prometheus.metrics import KERNEL_CURRENTLY_RUNNING_TOTAL
 from jupyter_server.services.kernels.kernelmanager import AsyncMappingKernelManager
 from tornado import web
 from traitlets import directional_link
@@ -23,6 +24,11 @@ from zmq import IO_THREADS, MAX_SOCKETS, Context
 
 from enterprise_gateway.mixins import EnterpriseGatewayConfigMixin
 
+from ...metrics import (
+    KERNEL_SHUTDOWN_DURATION_SECONDS,
+    KERNEL_START_DURATION_SECONDS,
+    record_duration,
+)
 from ..processproxies.processproxy import (
     BaseProcessProxyABC,
     LocalProcessProxy,
@@ -408,6 +414,8 @@ class RemoteMappingKernelManager(AsyncMappingKernelManager):
         km.start_restarter()
         km._connect_control_socket()
         self._kernels[kernel_id] = km
+        # jupyter_server only increments this in start_kernel, but decrements it for revived kernels too.
+        KERNEL_CURRENTLY_RUNNING_TOTAL.labels(type=kernel_name).inc()
         self._kernel_connections[kernel_id] = 0
         self.start_watching_activity(kernel_id)
         self.add_restart_callback(
@@ -518,7 +526,8 @@ class RemoteKernelManager(EnterpriseGatewayConfigMixin, AsyncIOLoopKernelManager
         self._validate_client_env(**kwargs)
         self._get_process_proxy()
         self._capture_user_overrides(**kwargs)
-        await super().start_kernel(**kwargs)
+        with record_duration(KERNEL_START_DURATION_SECONDS, self.kernel_name):
+            await super().start_kernel(**kwargs)
 
     def _validate_client_env(self, **kwargs: dict[str, Any] | None) -> None:
         """
@@ -636,6 +645,11 @@ class RemoteKernelManager(EnterpriseGatewayConfigMixin, AsyncIOLoopKernelManager
         # shutting down so it can exit its listener thread, if its using one.
         if isinstance(self.process_proxy, RemoteProcessProxy):
             self.process_proxy.shutdown_listener()
+
+    async def shutdown_kernel(self, now: bool = False, restart: bool = False):
+        """Shut down the kernel, recording how long it took."""
+        with record_duration(KERNEL_SHUTDOWN_DURATION_SECONDS, self.kernel_name):
+            await super().shutdown_kernel(now=now, restart=restart)
 
     async def restart_kernel(self, now: bool = False, **kwargs: dict[str, Any] | None) -> None:
         """

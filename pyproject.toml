@@ -29,6 +29,7 @@ dependencies = [
   "jupyter_server>=1.7,<2.0",  # Remove cap (increase floor) once EG suport kernel provisioners
   "paramiko>=2.11",
   "pexpect>=4.8.0",
+  "prometheus_client",
   "pycryptodomex>=3.9.7",
   "pyzmq>=20.0,<25.0",  # Pyzmq 25 removes deprecated code that jupyter_client 6 uses, remove if v6 gets updated
   "requests>=2.14.2",

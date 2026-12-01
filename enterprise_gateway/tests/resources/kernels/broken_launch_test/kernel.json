@@ -1,0 +1,5 @@
+{
+  "display_name": "Broken Launch Testing",
+  "language": "python",
+  "argv": ["/nonexistent/eg-broken-launch-test", "-f", "{connection_file}"]
+}
