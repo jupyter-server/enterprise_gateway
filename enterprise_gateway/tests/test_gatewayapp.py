@@ -48,6 +48,7 @@ class TestGatewayAppConfig(unittest.TestCase):
         self.assertEqual(app.client_ca, "/test/fake_ca.crt")
         self.assertEqual(app.ssl_version, 3)
         if env_prefix == "EG_":  # These options did not exist in JKG
+            self.assertEqual(app.authenticate_prometheus, False)
             self.assertEqual(app.kernel_session_manager.enable_persistence, True)
             self.assertEqual(
                 app.availability_mode, EnterpriseGatewayConfigMixin.AVAILABILITY_REPLICATION
@@ -96,6 +97,7 @@ class TestGatewayAppConfig(unittest.TestCase):
         os.environ["EG_CERTFILE"] = "/test/fake.crt"
         os.environ["EG_CLIENT_CA"] = "/test/fake_ca.crt"
         os.environ["EG_SSL_VERSION"] = "3"
+        os.environ["EG_AUTHENTICATE_PROMETHEUS"] = "False"
         os.environ["EG_KERNEL_SESSION_PERSISTENCE"] = (
             "True"  # availability mode will be defaulted to replication
         )

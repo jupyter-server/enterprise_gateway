@@ -37,6 +37,7 @@ from .services.sessions.kernelsessionmanager import (
     WebhookKernelSessionManager,
 )
 from .services.sessions.sessionmanager import SessionManager
+from .webapp import EnterpriseGatewayWebApp
 
 # Add additional command line aliases
 aliases = dict(base_aliases)
@@ -218,7 +219,7 @@ class EnterpriseGatewayApp(EnterpriseGatewayConfigMixin, JupyterApp):
         self.log.info(f"Using authorizer: {self.authorizer_class}")
         authorizer = self.authorizer_class(parent=self, log=self.log)
 
-        self.web_app = web.Application(
+        self.web_app = EnterpriseGatewayWebApp(
             handlers=handlers,
             kernel_manager=self.kernel_manager,
             session_manager=self.session_manager,
@@ -226,6 +227,7 @@ class EnterpriseGatewayApp(EnterpriseGatewayConfigMixin, JupyterApp):
             kernel_spec_manager=self.kernel_spec_manager,
             kernel_spec_cache=self.kernel_spec_cache,
             eg_auth_token=self.auth_token,
+            eg_authenticate_prometheus=self.authenticate_prometheus,
             eg_allow_credentials=self.allow_credentials,
             eg_allow_headers=self.allow_headers,
             eg_allow_methods=self.allow_methods,

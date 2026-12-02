@@ -368,6 +368,14 @@ containing shell metacharacters, whitespace or `/` could run commands on the Ent
 host. Such values are now rejected with HTTP 400.
 ```
 
+## Prometheus metrics
+
+When an authorization token is configured (`EG_AUTH_TOKEN`), the endpoint requires it, just like the other endpoints.
+Set `EG_AUTHENTICATE_PROMETHEUS=False` (`--EnterpriseGatewayApp.authenticate_prometheus=False`) to let Prometheus
+scrape the endpoint without the token.
+
+See [Observability](observability.md#prometheus-metrics) for more details on the available metrics.
+
 ## Securing Enterprise Gateway Server
 
 ### Using SSL for encrypted communication

@@ -111,6 +111,10 @@ EnterpriseGatewayApp(EnterpriseGatewayConfigMixin, JupyterApp) options
 --EnterpriseGatewayApp.auth_token=<Unicode>
     Authorization token required for all requests (EG_AUTH_TOKEN env var)
     Default: ''
+--EnterpriseGatewayApp.authenticate_prometheus=<Bool>
+    Require the authorization token, if one is configured, to access the
+    /metrics endpoint. (EG_AUTHENTICATE_PROMETHEUS env var)
+    Default: True
 --EnterpriseGatewayApp.authorized_users=<set-item-1>...
     Comma-separated list of user names (e.g., ['bob','alice']) against which
     KERNEL_USERNAME will be compared.  Any match (case-sensitive) will allow the

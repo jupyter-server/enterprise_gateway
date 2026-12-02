@@ -222,6 +222,18 @@ class EnterpriseGatewayConfigMixin(Configurable):
     def _auth_token_default(self) -> str:
         return os.getenv(self.auth_token_env, os.getenv("KG_AUTH_TOKEN", ""))
 
+    authenticate_prometheus_env = "EG_AUTHENTICATE_PROMETHEUS"
+    authenticate_prometheus = Bool(
+        True,
+        config=True,
+        help="""Require the authorization token, if one is configured, to access the
+        /metrics endpoint. (EG_AUTHENTICATE_PROMETHEUS env var)""",
+    )
+
+    @default("authenticate_prometheus")
+    def _authenticate_prometheus_default(self) -> bool:
+        return bool(strtobool(os.getenv(self.authenticate_prometheus_env, "True")))
+
     # Begin CORS headers
     allow_credentials_env = "EG_ALLOW_CREDENTIALS"
     allow_credentials = Unicode(

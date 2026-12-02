@@ -5,6 +5,7 @@
 import json
 import os
 
+from prometheus_client import REGISTRY
 from tornado.escape import json_decode, json_encode, url_escape
 from tornado.gen import Return, coroutine
 from tornado.httpclient import HTTPRequest
@@ -158,6 +159,22 @@ class TestDefaults(TestHandlers):
             headers={"Origin": "fake.com:8888"},
             raise_error=False,
         )
+        self.assertEqual(response.code, 200)
+
+    @gen_test
+    async def test_metrics_auth_token(self) -> None:
+        """Metrics require the configured token unless authentication is disabled."""
+        app = self.get_app()
+        app.settings["eg_auth_token"] = "fake-token"
+
+        response = await self.http_client.fetch(self.get_url("/metrics"), raise_error=False)
+        self.assertEqual(response.code, 401)
+        response = await self.http_client.fetch(
+            self.get_url("/metrics"), headers={"Authorization": "token fake-token"}
+        )
+        self.assertEqual(response.code, 200)
+        app.settings["eg_authenticate_prometheus"] = False
+        response = await self.http_client.fetch(self.get_url("/metrics"))
         self.assertEqual(response.code, 200)
 
     @gen_test
@@ -569,6 +586,69 @@ class TestDefaults(TestHandlers):
             del os.environ["EG_AUTH_TOKEN"]
             if ws:
                 ws.close()
+
+    @gen_test
+    def test_get_metrics(self):
+        """Kernel lifecycle and HTTP request metrics should be served on /metrics."""
+
+        def samples():
+            return {
+                key: REGISTRY.get_sample_value(name, labels) or 0.0
+                for key, (name, labels) in {
+                    "start_ok": (
+                        "enterprise_gateway_kernel_start_duration_seconds_count",
+                        {"kernel_name": "python3", "outcome": "success"},
+                    ),
+                    "start_failed": (
+                        "enterprise_gateway_kernel_start_duration_seconds_count",
+                        {"kernel_name": "broken_launch_test", "outcome": "failure"},
+                    ),
+                    "shutdown_ok": (
+                        "enterprise_gateway_kernel_shutdown_duration_seconds_count",
+                        {"kernel_name": "python3", "outcome": "success"},
+                    ),
+                    "http_created": (
+                        "http_request_duration_seconds_count",
+                        {
+                            "handler": "enterprise_gateway.services.kernels.handlers.MainKernelHandler",
+                            "method": "POST",
+                            "status_code": "201",
+                        },
+                    ),
+                }.items()
+            }
+
+        before = samples()
+        response = yield self.http_client.fetch(
+            self.get_url("/api/kernels"), method="POST", body="{}"
+        )
+        kernel_id = json_decode(response.body)["id"]
+        yield self.http_client.fetch(
+            self.get_url(f"/api/kernels/{kernel_id}/restart"), method="POST", body=""
+        )
+        yield self.http_client.fetch(self.get_url(f"/api/kernels/{kernel_id}"), method="DELETE")
+        response = yield self.http_client.fetch(
+            self.get_url("/api/kernels"),
+            method="POST",
+            body=json_encode({"name": "broken_launch_test"}),
+            raise_error=False,
+        )
+        self.assertEqual(response.code, 500)
+        after = samples()
+
+        # A restart counts as a shutdown plus a start.
+        self.assertEqual(
+            {key: after[key] - before[key] for key in before},
+            {"start_ok": 2.0, "start_failed": 1.0, "shutdown_ok": 2.0, "http_created": 1.0},
+        )
+        response = yield self.http_client.fetch(self.get_url("/metrics"))
+        self.assertEqual(response.code, 200)
+        body = response.body.decode()
+        self.assertIn(
+            'enterprise_gateway_kernel_start_duration_seconds_bucket{kernel_name="python3",le="120.0",outcome="success"}',
+            body,
+        )
+        self.assertIn("kernel_currently_running_total", body)
 
 
 class TestCustomDefaultKernel(TestHandlers):

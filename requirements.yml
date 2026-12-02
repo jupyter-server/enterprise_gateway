@@ -12,6 +12,7 @@ dependencies:
   - pexpect>=4.2.0
   - pip
   - pre-commit
+  - prometheus_client
   - pycryptodomex>=3.9.7
   - python-kubernetes>=18.20.0
   - pyzmq>=20.0.0,<25 # Pyzmq 25 removes deprecated code that jupyter_client 6 uses, remove if v6 gets updated
