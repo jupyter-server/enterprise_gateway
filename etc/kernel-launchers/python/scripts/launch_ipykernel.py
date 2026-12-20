@@ -69,7 +69,7 @@ def initialize_namespace(namespace, cluster_type="spark"):
     """
     if cluster_type == "spark":
         try:
-            from pyspark.sql import SparkSession
+            from pyspark.sql import SparkSession, SQLContext
         except ImportError:
             logger.info(
                 "A spark context was desired but the pyspark distribution is not present.  "
@@ -90,13 +90,16 @@ def initialize_namespace(namespace, cluster_type="spark"):
             # Stop the spark session on exit
             atexit.register(lambda: spark.stop())
 
+            # SparkSession._wrapped held this object until Spark 3.3 removed it (SPARK-38121)
+            sql_context = SQLContext(spark.sparkContext, spark)
+
             namespace.update(
                 {
                     "spark": spark,
                     "sc": spark.sparkContext,
                     "sql": spark.sql,
-                    "sqlContext": spark._wrapped,
-                    "sqlCtx": spark._wrapped,
+                    "sqlContext": sql_context,
+                    "sqlCtx": sql_context,
                 }
             )
 
